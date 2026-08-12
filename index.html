@@ -1,0 +1,569 @@
+<title>beta-factory — how the scripts make code</title>
+<style>
+  :root {
+    --paper: #e9edf1; --surface: #f6f8fa; --surface-2: #eef2f5; --ink: #17252f;
+    --muted: #566873; --hair: #cdd8de; --line: #0e7c8b; --accent: #b9631a;
+    --good: #2f8f5b; --warn: #b9631a; --crit: #bd433a; --human: #6f52bd;
+    --draft: #f8fafb; --draft-grid: #dbe4ea; --draft-ink: #17252f;
+    --shadow: 0 1px 2px rgba(20,40,55,.06), 0 8px 24px rgba(20,40,55,.06);
+    --mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0d1418; --surface: #151e24; --surface-2: #101820; --ink: #d9e6ee;
+      --muted: #8ba0ac; --hair: #26343d; --line: #3fb2c2; --accent: #e0954e;
+      --good: #57c98a; --warn: #e0954e; --crit: #e07a70; --human: #a58ce0;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="light"] {
+    --paper: #e9edf1; --surface: #f6f8fa; --surface-2: #eef2f5; --ink: #17252f;
+    --muted: #566873; --hair: #cdd8de; --line: #0e7c8b; --accent: #b9631a;
+    --good: #2f8f5b; --warn: #b9631a; --crit: #bd433a; --human: #6f52bd;
+    --shadow: 0 1px 2px rgba(20,40,55,.06), 0 8px 24px rgba(20,40,55,.06);
+  }
+  :root[data-theme="dark"] {
+    --paper: #0d1418; --surface: #151e24; --surface-2: #101820; --ink: #d9e6ee;
+    --muted: #8ba0ac; --hair: #26343d; --line: #3fb2c2; --accent: #e0954e;
+    --good: #57c98a; --warn: #e0954e; --crit: #e07a70; --human: #a58ce0;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: var(--sans); line-height: 1.6; font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px 96px; }
+
+  header.masthead { padding: 64px 0 40px; border-bottom: 1px solid var(--hair); margin-bottom: 48px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--line); margin: 0 0 18px; display: flex; align-items: center; gap: 12px;
+  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--hair) 0 6px, transparent 6px 12px); }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 20px; text-wrap: balance; font-weight: 680; }
+  h1 .amp { color: var(--accent); font-weight: 500; }
+  .lede { font-size: 19px; color: var(--muted); max-width: 62ch; margin: 0; }
+
+  section { margin: 0 0 56px; }
+  h2 { font-size: 25px; letter-spacing: -.01em; margin: 0 0 6px; padding-top: 8px; text-wrap: balance; }
+  h2 .num { font-family: var(--mono); font-size: 14px; color: var(--line); margin-right: 12px; font-weight: 500; }
+  h3 { font-size: 18px; margin: 32px 0 8px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 0 0 22px; max-width: 66ch; }
+  p { max-width: 68ch; }
+  code, .mono { font-family: var(--mono); font-size: .88em; }
+  p code, li code, td code, dd code {
+    background: var(--surface-2); border: 1px solid var(--hair); border-radius: 4px;
+    padding: .06em .38em; color: var(--ink); white-space: nowrap;
+  }
+  b, strong { font-weight: 640; }
+
+  /* ---- drafting panel (fixed light in both themes) ---- */
+  figure.draft {
+    margin: 24px 0 8px; border: 1px solid var(--hair); border-radius: 12px; background: var(--draft);
+    background-image: linear-gradient(var(--draft-grid) 1px, transparent 1px), linear-gradient(90deg, var(--draft-grid) 1px, transparent 1px);
+    background-size: 22px 22px; box-shadow: var(--shadow); overflow: hidden;
+  }
+  .draft-bar {
+    display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--draft-grid);
+    background: rgba(255,255,255,.62); font-family: var(--mono); font-size: 12px; letter-spacing: .04em; color: #3a4c56;
+  }
+  .draft-bar .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+  .draft-bar .tag { margin-left: auto; color: #7c8c95; text-transform: uppercase; letter-spacing: .12em; font-size: 10.5px; }
+  .draft-scroll { overflow-x: auto; padding: 26px 18px 20px; }
+  figcaption { font-size: 13.5px; color: var(--muted); margin: 14px 4px 0; max-width: 72ch; }
+  figcaption b { color: var(--ink); }
+
+  /* ---- pure-CSS flowchart ---- */
+  .flow { display: flex; flex-direction: column; align-items: stretch; max-width: 600px; margin: 0 auto; }
+  .fnode {
+    align-self: center; text-align: center; border: 1.5px solid var(--line); background: #fff; color: #17252f;
+    border-radius: 10px; padding: 9px 16px; font-size: 14px; line-height: 1.36; max-width: 92%;
+    box-shadow: 0 1px 0 rgba(20,40,55,.05);
+  }
+  .fnode small { display: block; font-family: var(--mono); font-size: 11.5px; color: #5a6b76; margin-top: 2px; }
+  .fnode.io { background: #d6ecf0; border-color: #0e7c8b; }
+  .fnode.good { background: #d8efe0; border-color: #2f8f5b; }
+  .fnode.warn { background: #f6e6cf; border-color: #b9631a; }
+  .fnode.crit { background: #f4d9d6; border-color: #bd433a; }
+  .fnode.human { background: #e6def5; border-color: #6f52bd; }
+  .fnode.term { border-radius: 100px; font-family: var(--mono); font-size: 12.5px; padding: 6px 18px; background: #eef3f5; border-color: #9fb3bd; color: #3a4c56; }
+
+  .down { align-self: center; width: 2px; height: 22px; background: #9fb3bd; position: relative; flex: none; }
+  .down::after { content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: #9fb3bd; border-bottom: 0; }
+
+  .dnode { align-self: center; width: 100%; max-width: 97%; border: 1.5px solid #b9631a; background: #fbf3e6; border-radius: 10px; padding: 11px 14px 12px; }
+  .dnode .q { display: block; text-align: center; font-weight: 640; font-size: 14px; color: #17252f; margin-bottom: 10px; }
+  .dnode .q::before { content: "◇ "; color: #b9631a; font-weight: 700; }
+  .opts { display: flex; flex-direction: column; gap: 7px; }
+  .opt { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .opt .tag {
+    font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em;
+    background: #fff; border: 1px solid #cdd8de; border-radius: 100px; padding: 2px 9px; color: #566873; flex: none;
+  }
+  .opt .arr { color: #9fb3bd; flex: none; font-weight: 700; }
+  .opt .out {
+    font-size: 13.5px; color: #17252f; border-left: 3px solid #9fb3bd; padding: 4px 10px;
+    border-radius: 0 6px 6px 0; background: #fff; flex: 1 1 auto; min-width: 0;
+  }
+  .opt .out.good { border-left-color: #2f8f5b; background: #eaf6ef; }
+  .opt .out.warn { border-left-color: #b9631a; background: #fbf1e2; }
+  .opt .out.crit { border-left-color: #bd433a; background: #f8e7e5; }
+  .opt .out.human { border-left-color: #6f52bd; background: #efe9f9; }
+  .opt .out.cont { border-left-color: #0e7c8b; background: #e6f2f5; font-family: var(--mono); font-size: 12.5px; color: #2a5c66; }
+
+  /* ---- pipeline (system overview) ---- */
+  .pipeline { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 8px; max-width: 720px; margin: 0 auto; }
+  .pchip {
+    display: flex; flex-direction: column; justify-content: center; text-align: center;
+    border: 1.5px solid var(--line); background: #d6ecf0; color: #17252f; border-radius: 9px;
+    padding: 8px 12px; font-size: 13.5px; line-height: 1.3; min-width: 92px;
+  }
+  .pchip small { display: block; font-family: var(--mono); font-size: 10.5px; color: #4a6069; margin-top: 2px; }
+  .pchip.human { background: #e6def5; border-color: #6f52bd; }
+  .pchip.good { background: #d8efe0; border-color: #2f8f5b; }
+  .parrow { align-self: center; color: #7c8c95; font-weight: 700; font-size: 18px; }
+  .support { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 720px; margin: 20px auto 0; }
+  .schip {
+    border: 1.5px dashed #9fb3bd; background: #fff; color: #3a4c56; border-radius: 9px;
+    padding: 8px 13px; font-size: 12.5px; line-height: 1.35; text-align: center; max-width: 220px;
+  }
+  .schip b { color: #17252f; font-family: var(--mono); font-size: 12px; }
+
+  /* ---- state machine ---- */
+  .states { display: grid; gap: 12px; max-width: 640px; margin: 0 auto; }
+  .state {
+    border: 1px solid var(--draft-grid); border-radius: 10px; background: #fff; padding: 12px 14px;
+  }
+  .state .name {
+    font-family: var(--mono); font-size: 12.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: #17252f; margin-bottom: 8px; display: inline-block; border-bottom: 2px solid var(--line); padding-bottom: 2px;
+  }
+  .trans { display: flex; flex-direction: column; gap: 6px; }
+  .tr { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; color: #17252f; flex-wrap: wrap; }
+  .tr .to { font-family: var(--mono); font-size: 12px; padding: 1px 8px; border-radius: 100px; border: 1px solid #cdd8de; background: #f2f6f8; color: #3a4c56; flex: none; }
+  .tr .to.good { background: #eaf6ef; border-color: #2f8f5b; color: #1f6b41; }
+  .tr .to.crit { background: #f8e7e5; border-color: #bd433a; color: #8f2f27; }
+  .tr .to.warn { background: #fbf1e2; border-color: #b9631a; color: #8a4a12; }
+  .tr .to.human { background: #efe9f9; border-color: #6f52bd; color: #4c3690; }
+  .tr .why { color: #566873; }
+
+  /* ---- glossary ---- */
+  .glossary { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px; background: var(--hair); border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; margin: 8px 0 4px; }
+  .glossary div { background: var(--surface); padding: 14px 16px; }
+  .glossary dt { font-family: var(--mono); font-size: 13px; color: var(--accent); font-weight: 600; margin-bottom: 3px; }
+  .glossary dd { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+
+  /* ---- legend ---- */
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 18px 0 0; padding: 0; list-style: none; }
+  .legend li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-family: var(--mono); }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; flex: none; }
+  .sw-io { background: #d6ecf0; border-color: #0e7c8b; }
+  .sw-good { background: #d8efe0; border-color: #2f8f5b; }
+  .sw-warn { background: #f6e6cf; border-color: #b9631a; }
+  .sw-crit { background: #f4d9d6; border-color: #bd433a; }
+  .sw-human { background: #e6def5; border-color: #6f52bd; }
+
+  /* ---- script reference ---- */
+  .role { font-family: var(--mono); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--line); margin: 36px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--hair); }
+  .cards { display: grid; gap: 14px; }
+  .card { border: 1px solid var(--hair); border-left: 3px solid var(--accent); border-radius: 10px; background: var(--surface); padding: 16px 18px; }
+  .card h4 { margin: 0 0 6px; font-family: var(--mono); font-size: 14.5px; font-weight: 600; color: var(--ink); word-break: break-word; }
+  .card p { margin: 0; font-size: 14.5px; color: var(--muted); line-height: 1.5; max-width: none; }
+  .card .kind { display: inline-block; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--hair); border-radius: 100px; padding: 1px 8px; margin-left: 8px; vertical-align: 1px; }
+
+  .note { font-size: 13.5px; color: var(--muted); border-top: 1px solid var(--hair); margin-top: 56px; padding-top: 20px; }
+  a { color: var(--line); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">beta-factory · process schematic</p>
+    <h1>How the scripts turn a ticket <span class="amp">into</span> merged code</h1>
+    <p class="lede">The beta-factory is a set of shell loops that run AI coding agents as an assembly line. This page walks the mechanism — one detailed diagram for the main agent loop, plus a diagram and a two-sentence summary for every other script.</p>
+  </header>
+
+  <!-- ================= VOCABULARY ================= -->
+  <section id="vocab">
+    <h2><span class="num">00</span>The words on the diagrams</h2>
+    <p class="sub">Read these first. Every diagram uses them, and each one is a real object in the system, not a metaphor.</p>
+    <dl class="glossary">
+      <div><dt>bead</dt><dd>One unit of work — a ticket in the shared "beads" tracker (a Dolt SQL database). It has a state: open, in_progress, or closed.</dd></div>
+      <div><dt>lane</dt><dd>One run of <code>run-main-agent-loop.sh</code>. It is one worker with its own worktree and identity. You scale out by starting more lanes.</dd></div>
+      <div><dt>harness</dt><dd>The AI coding CLI a lane drives — <code>claude</code>, <code>codex</code>, or <code>glm</code>. It writes the actual code.</dd></div>
+      <div><dt>hub</dt><dd>A small Python + SQLite service on the tailnet box. It hands out leases and records every event the fleet emits.</dd></div>
+      <div><dt>lease</dt><dd>A short lock from the hub (for example <code>bead:&lt;id&gt;</code>). It stops two workers from taking the same job or writing the same branch.</dd></div>
+      <div><dt>worktree</dt><dd>A private, detached git checkout per lane and per role. Work never happens in the human's own checkout.</dd></div>
+      <div><dt>ready ref</dt><dd>A git ref <code>bf-ready/*</code> that queues a finished branch for the integrator to merge into <code>main</code>.</dd></div>
+      <div><dt>bounce</dt><dd>Send work back: a bead returns to open with a comment, or a candidate branch moves to <code>bf-bounced/</code> with a fix bead.</dd></div>
+      <div><dt>park</dt><dd>Stop dispatching a lane or a bead without killing it — for a quota wall, a fail streak, or a job that spins without progress.</dd></div>
+      <div><dt>reap</dt><dd>The QA loop reopens a claim whose lane died, but only on positive evidence of death, never on a guess.</dd></div>
+    </dl>
+    <ul class="legend" aria-label="Colour key for the diagrams">
+      <li><span class="swatch sw-io"></span> entry / hub / git</li>
+      <li><span class="swatch sw-good"></span> shipped / merged</li>
+      <li><span class="swatch sw-warn"></span> bounced / parked</li>
+      <li><span class="swatch sw-crit"></span> reaped / failed</li>
+      <li><span class="swatch sw-human"></span> needs a human</li>
+    </ul>
+  </section>
+
+  <!-- ================= SYSTEM OVERVIEW ================= -->
+  <section id="overview">
+    <h2><span class="num">01</span>The whole factory, at a glance</h2>
+    <p class="sub">The main line is a pipeline: a ticket becomes code, then a PR, then a merge. Three support roles keep the line running.</p>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> system-overview <span class="tag">the pipeline</span></div>
+      <div class="draft-scroll">
+        <div class="pipeline">
+          <div class="pchip human">Human<small>files a bead</small></div>
+          <div class="parrow">&rarr;</div>
+          <div class="pchip">Bead<small>in tracker</small></div>
+          <div class="parrow">&rarr;</div>
+          <div class="pchip">Lane<small>claims + leases</small></div>
+          <div class="parrow">&rarr;</div>
+          <div class="pchip">Harness<small>writes code</small></div>
+          <div class="parrow">&rarr;</div>
+          <div class="pchip">PR / ready ref<small>work queued</small></div>
+          <div class="parrow">&rarr;</div>
+          <div class="pchip">Integrator<small>rebase + check</small></div>
+          <div class="parrow">&rarr;</div>
+          <div class="pchip good">main<small>merged</small></div>
+        </div>
+        <div class="support">
+          <div class="schip"><b>hub.py</b><br/>hands out leases, records every event — the fleet's memory</div>
+          <div class="schip"><b>QA loop</b><br/>runs the full suite on main, reopens dead claims</div>
+          <div class="schip"><b>supervisor</b><br/>keeps the right number of lanes running on the machine</div>
+        </div>
+      </div>
+    </figure>
+    <figcaption>The <b>lanes</b> write code and open PRs. The <b>integrator</b> is the only writer to <code>main</code>. The <b>QA</b> loop and the <b>supervisor</b> keep the line honest and running. Everything reads and writes three shared stores: the tracker, the git remote, and the hub.</figcaption>
+  </section>
+
+  <!-- ================= MAIN AGENT LOOP ================= -->
+  <section id="main-loop">
+    <h2><span class="num">02</span>run-main-agent-loop.sh — the assembly line</h2>
+    <p class="sub">This is the loop the question is about. Each pass runs three phases in order: <b>arbitrate</b> (is there review work?), <b>intake</b> (which bead do I take?), and <b>dispatch</b> (run the harness and read how it ended).</p>
+
+    <h3>What one bead's journey looks like, in plain words</h3>
+    <p>The loop first <b>fetches</b> and asks whether it already owns a PR that needs review — review outranks new work, so a half-finished job never starves. If not, it looks for a bead it was working when it last died and resumes that; only then does it claim a fresh <code>holder:agent</code> bead from the front of the queue.</p>
+    <p>Once it holds a bead, it starts a background <b>lease renewer</b> and runs the harness in an isolated session inside the lane's worktree. While the session runs, the loop watches it every second for six things that can cut it short: the lease is lost, a time budget is hit, the QA loop reaped it, a higher-priority fix arrived, the harness ran out of quota, or it simply finished. <b>How the session ended decides the bead's next state</b> — the loop never guesses from a shape it could read two ways.</p>
+
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> run-main-agent-loop · one poll cycle <span class="tag">the star diagram</span></div>
+      <div class="draft-scroll">
+        <div class="flow">
+          <div class="fnode io">Poll cycle begins</div>
+          <div class="down"></div>
+          <div class="fnode">Self-refresh &middot; acquire worker presence lease &middot; <code>git fetch</code></div>
+          <div class="down"></div>
+
+          <div class="dnode">
+            <span class="q">Lane parked? (quota wall / fail streak)</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">yes</span><span class="arr">&rarr;</span><span class="out warn">sleep backoff &middot; run a throwaway probe &middot; un-park itself when the probe passes</span></div>
+              <div class="opt"><span class="tag">no</span><span class="arr">&rarr;</span><span class="out cont">carry on &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+
+          <div class="dnode">
+            <span class="q">Phase A — any review work I own? (pr mode)</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">foreign PR</span><span class="arr">&rarr;</span><span class="out good">review it &rarr; approve or request changes &rarr; next cycle</span></div>
+              <div class="opt"><span class="tag">changes, rounds left</span><span class="arr">&rarr;</span><span class="out warn">queue a fix on my own PR &darr;</span></div>
+              <div class="opt"><span class="tag">rounds exhausted</span><span class="arr">&rarr;</span><span class="out human">re-cut once, or terminal split + <code>holder:human</code> ruling &rarr; next cycle</span></div>
+              <div class="opt"><span class="tag">none</span><span class="arr">&rarr;</span><span class="out cont">no review work &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+
+          <div class="dnode">
+            <span class="q">Phase B — pick the bead to work</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">fixing</span><span class="arr">&rarr;</span><span class="out cont">the fix queued above</span></div>
+              <div class="opt"><span class="tag">resume</span><span class="arr">&rarr;</span><span class="out cont">finish a bead I was working when I died</span></div>
+              <div class="opt"><span class="tag">else claim</span><span class="arr">&rarr;</span><span class="out cont">claim oldest ready <code>holder:agent</code> bead</span></div>
+              <div class="opt"><span class="tag">queue empty</span><span class="arr">&rarr;</span><span class="out warn">emit idle &middot; sleep &middot; next cycle</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+
+          <div class="dnode">
+            <span class="q">Claim stuck? (assignee is exactly this lane)</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">no</span><span class="arr">&rarr;</span><span class="out warn">skip or hand back to the queue &middot; next cycle</span></div>
+              <div class="opt"><span class="tag">yes</span><span class="arr">&rarr;</span><span class="out cont">dispatch &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+
+          <div class="fnode io">Phase C — dispatch harness in an isolated session<small>restore any parked work first</small></div>
+          <div class="down"></div>
+
+          <div class="dnode">
+            <span class="q">How did the session end?</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">shipped</span><span class="arr">&rarr;</span><span class="out good">in-session &rarr; close bead &middot; pr mode &rarr; open PR, park on it</span></div>
+              <div class="opt"><span class="tag">bounced</span><span class="arr">&rarr;</span><span class="out warn">bead &rarr; open + comment</span></div>
+              <div class="opt"><span class="tag">fix preempt</span><span class="arr">&rarr;</span><span class="out warn">preserve work &middot; hand back so the fix runs</span></div>
+              <div class="opt"><span class="tag">deadline</span><span class="arr">&rarr;</span><span class="out warn">checkpoint the tree &middot; keep the claim</span></div>
+              <div class="opt"><span class="tag">lease lost</span><span class="arr">&rarr;</span><span class="out crit">reopen for retry</span></div>
+              <div class="opt"><span class="tag">quota wall</span><span class="arr">&rarr;</span><span class="out warn">park the lane</span></div>
+              <div class="opt"><span class="tag">mid-work</span><span class="arr">&rarr;</span><span class="out crit">preserve work &middot; reopen</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode term">sleep &middot; next cycle</div>
+        </div>
+      </div>
+    </figure>
+    <figcaption><b>Arbitrate &rarr; intake &rarr; dispatch.</b> Green outcomes ship or land work; amber outcomes hold work safely so nothing is lost; red outcomes return work to the queue for a clean retry. A parked lane sleeps, probes, and un-parks itself when quota returns — no restart needed.</figcaption>
+
+    <h3>The states one bead moves through</h3>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> bead-lifecycle <span class="tag">state machine</span></div>
+      <div class="draft-scroll">
+        <div class="states">
+          <div class="state">
+            <span class="name">open</span>
+            <div class="trans">
+              <div class="tr"><span class="to">in_progress</span><span class="why">a lane claims it and sets the assignee</span></div>
+              <div class="tr"><span class="to human">needs human</span><span class="why">over budget, or a terminal ruling → a <code>holder:human</code> bead</span></div>
+            </div>
+          </div>
+          <div class="state">
+            <span class="name">in_progress</span>
+            <div class="trans">
+              <div class="tr"><span class="to good">closed</span><span class="why">shipped in-session, or the PR merged</span></div>
+              <div class="tr"><span class="to">parked on PR</span><span class="why">a PR was opened (pr mode) — now review-queue work</span></div>
+              <div class="tr"><span class="to">in_progress</span><span class="why">hit a time budget → checkpoint saved, claim kept, resumes next cycle</span></div>
+              <div class="tr"><span class="to warn">open</span><span class="why">bounced, undisposed, preempted, or lease lost — work preserved on a git ref</span></div>
+              <div class="tr"><span class="to crit">open</span><span class="why">QA reaps a dead, silent claim</span></div>
+            </div>
+          </div>
+          <div class="state">
+            <span class="name">parked on PR</span>
+            <div class="trans">
+              <div class="tr"><span class="to warn">in_progress</span><span class="why">changes requested → the author queues a fix</span></div>
+              <div class="tr"><span class="to good">closed</span><span class="why">approved → the integrator lands the approved commit</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+    <figcaption>Two exits are terminal: <b>closed</b> (the work shipped) and <b>needs human</b> (a <code>holder:human</code> ruling). Every other edge returns the bead to <b>open</b> or holds it <b>in_progress</b> with its work preserved on a git ref, so a dead lane never loses code.</figcaption>
+  </section>
+
+  <!-- ================= INTEGRATOR ================= -->
+  <section id="integrator">
+    <h2><span class="num">03</span>run-integrator-agent-loop.sh — the only writer to main</h2>
+    <p class="sub">A fleet-wide singleton. It drains the <code>bf-ready/*</code> queue one branch at a time, rebasing each candidate onto fresh <code>main</code>, running the trusted fast check with credentials denied, then either advancing <code>main</code> atomically or bouncing the branch with a fix bead.</p>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> integrator · one pass per repo <span class="tag">merge queue</span></div>
+      <div class="draft-scroll">
+        <div class="flow">
+          <div class="fnode io">Integrator pass &middot; per repo</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Acquire <code>integrator:&lt;repo&gt;</code> lease</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">held elsewhere</span><span class="arr">&rarr;</span><span class="out warn"><code>lease_skip</code> &middot; stand by</span></div>
+              <div class="opt"><span class="tag">hub unreachable</span><span class="arr">&rarr;</span><span class="out crit">pause — merges stop &middot; <code>/health</code> goes red</span></div>
+              <div class="opt"><span class="tag">granted</span><span class="arr">&rarr;</span><span class="out cont">drain the queue &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode">Reconcile &middot; close already-landed PRs &middot; prune stale refs</div>
+          <div class="down"></div>
+          <div class="fnode good">Land one approved PR by its authorized commit</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Ready queue head — any <code>bf-ready/*</code>?</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">empty</span><span class="arr">&rarr;</span><span class="out">sleep &middot; next pass</span></div>
+              <div class="opt"><span class="tag">a branch</span><span class="arr">&rarr;</span><span class="out cont">process it &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode">Fetch main &middot; rebase the candidate onto fresh main</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Gate the candidate</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">.beta-factory touched</span><span class="arr">&rarr;</span><span class="out warn">bounce &rarr; <code>bf-bounced/</code> + fix bead</span></div>
+              <div class="opt"><span class="tag">rebase conflict</span><span class="arr">&rarr;</span><span class="out warn">resolver gets one try, else bounce + fix bead</span></div>
+              <div class="opt"><span class="tag">fast check red</span><span class="arr">&rarr;</span><span class="out warn">bounce + fix bead</span></div>
+              <div class="opt"><span class="tag">all pass</span><span class="arr">&rarr;</span><span class="out good">atomic push &rarr; advance main + delete ready ref &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode good">Close PR &middot; emit <code>merge</code></div>
+          <div class="down"></div>
+          <div class="fnode term">sleep &middot; next pass</div>
+        </div>
+      </div>
+    </figure>
+    <figcaption>Every remote write first <b>re-checks the lease</b> (the fence): a holder that lost the lease withholds the write and leaves the entry queued. The merge is one <b>atomic</b> force-with-lease push, so <code>main</code> advancing and the ready ref being deleted cannot happen half-way.</figcaption>
+  </section>
+
+  <!-- ================= QA ================= -->
+  <section id="qa">
+    <h2><span class="num">04</span>run-qa-agent-loop.sh — the inspector</h2>
+    <p class="sub">A fleet-wide singleton, roughly every 4 hours per repo. It runs the full suite against fresh <code>main</code> and files one deduplicated fix bead per new failure. In the same pass it polices the tracker: it reaps dead claims, parks stuck ones, and never blocks a merge.</p>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> qa · one pass per repo <span class="tag">suite + tracker police</span></div>
+      <div class="draft-scroll">
+        <div class="flow">
+          <div class="fnode io">QA pass &middot; per repo &middot; ~4h</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Acquire <code>qa:&lt;repo&gt;</code> lease</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">held / hub down</span><span class="arr">&rarr;</span><span class="out warn">skip or pause</span></div>
+              <div class="opt"><span class="tag">granted</span><span class="arr">&rarr;</span><span class="out cont">carry on &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode">Run the full suite on a fresh, disposable checkout of main</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Suite result?</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">infra error</span><span class="arr">&rarr;</span><span class="out warn"><code>suite_setup=infra</code> &middot; no verdict, retry later</span></div>
+              <div class="opt"><span class="tag">green</span><span class="arr">&rarr;</span><span class="out good">stamp green</span></div>
+              <div class="opt"><span class="tag">red</span><span class="arr">&rarr;</span><span class="out crit">compute a stable failure signature &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Active fix bead for this signature already?</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">no</span><span class="arr">&rarr;</span><span class="out crit">open a P1 fix bead <code>sig:&lt;hash&gt;</code></span></div>
+              <div class="opt"><span class="tag">yes</span><span class="arr">&rarr;</span><span class="out cont">skip — already tracked</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode io">Police the tracker</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Dead claim? (no lease &middot; silent &middot; past grace)</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">dead</span><span class="arr">&rarr;</span><span class="out crit">reap: reopen bead + comment (on positive evidence)</span></div>
+              <div class="opt"><span class="tag">checkpoint bead</span><span class="arr">&rarr;</span><span class="out warn">park — never reap (the tree is the only copy)</span></div>
+              <div class="opt"><span class="tag">PR + live lane</span><span class="arr">&rarr;</span><span class="out warn">withhold the reap</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Live claim not advancing? (5 iterations, no delta)</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">yes</span><span class="arr">&rarr;</span><span class="out human">park loop-shaped + <code>holder:human</code> ruling</span></div>
+              <div class="opt"><span class="tag">no</span><span class="arr">&rarr;</span><span class="out cont">leave it running</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode term">sleep &middot; next repo</div>
+        </div>
+      </div>
+    </figure>
+    <figcaption>The reap rule is the heart of it: a claim is reaped only when its lease is gone <b>and</b> the lane is silent — a dead lane, not a deliberate bounce. A closed bead whose signature returns is treated as a <b>regression</b> and gets a fresh bead, not a duplicate.</figcaption>
+  </section>
+
+  <!-- ================= SUPERVISOR ================= -->
+  <section id="supervisor">
+    <h2><span class="num">05</span>bf-run-lanes.sh — the shift supervisor</h2>
+    <p class="sub">A foreground process (Ctrl-C stops it) that reads a config and keeps the desired set of lanes, integrator, and QA loops running. It carries the machine's <code>main</code> forward, pauses lanes on a quota wall, and makes sure it is the only supervisor for the checkout.</p>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> bf-run-lanes · supervisor poll <span class="tag">every 30s</span></div>
+      <div class="draft-scroll">
+        <div class="flow">
+          <div class="fnode io">Supervisor poll</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Am I the only supervisor for this repo?</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">no</span><span class="arr">&rarr;</span><span class="out crit">exit 73 — a rival already holds the lock</span></div>
+              <div class="opt"><span class="tag">yes</span><span class="arr">&rarr;</span><span class="out cont">carry on &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">Does <code>main</code> fast-forward from origin?</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">no</span><span class="arr">&rarr;</span><span class="out human"><code>repo_stale</code> — dashboard red &middot; one <code>holder:human</code> bead per origin sha</span></div>
+              <div class="opt"><span class="tag">yes</span><span class="arr">&rarr;</span><span class="out cont">ff-pull main &darr;</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode">Re-exec if supervisor code changed &middot; fetch hub <code>/health</code> &middot; reconcile config vs running</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">For each loop it should run…</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">quota exhausted</span><span class="arr">&rarr;</span><span class="out warn">pause the lane &middot; schedule resume at the reset time</span></div>
+              <div class="opt"><span class="tag">not running</span><span class="arr">&rarr;</span><span class="out good">start the loop in its own session</span></div>
+              <div class="opt"><span class="tag">stale code</span><span class="arr">&rarr;</span><span class="out warn">restart it at a safe boundary</span></div>
+              <div class="opt"><span class="tag">healthy</span><span class="arr">&rarr;</span><span class="out good">leave it running</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="fnode">Write singleton liveness back to the config</div>
+          <div class="down"></div>
+          <div class="fnode term">sleep 30s</div>
+        </div>
+      </div>
+    </figure>
+    <figcaption><b>repo_stale</b> is the loud failure the project rules warn about: if a local commit on <code>main</code> stops the ff-pull, the whole fleet is marooned on stale code, so the supervisor turns the dashboard red and files a human bead rather than failing quietly.</figcaption>
+  </section>
+
+  <!-- ================= SCRIPT REFERENCE ================= -->
+  <section id="reference">
+    <h2><span class="num">06</span>Every script, in two sentences</h2>
+    <p class="sub">The five diagrams above cover the loops that make code. This is the full inventory — the loops, the fleet tools, the lifecycle scripts, and the admin utilities.</p>
+
+    <div class="role">Entry-point loops (a human uses the first two)</div>
+    <div class="cards">
+      <div class="card"><h4>run-main-agent-loop.sh <span class="kind">loop</span></h4><p>One orchestrator lane with its own worktree and identity, looping forever to claim a ready bead and drive an AI harness that implements it in isolation. It opens a PR or pushes a ready ref, then moves the bead's state from exactly how the harness session ended — shipped, bounced, checkpointed, preempted, or reopened.</p></div>
+      <div class="card"><h4>run-main-human-loop.sh <span class="kind">loop</span></h4><p>Runs one harness interactively for a human, showing a red banner when the integrator is down and presenting <code>holder:human</code> beads one at a time. Each window gets its own actor identity, so the claim-before-present handoff is a real mutual-exclusion gate and two windows on one host never collide.</p></div>
+      <div class="card"><h4>run-integrator-agent-loop.sh <span class="kind">loop · singleton</span></h4><p>The only writer to each repo's <code>main</code>: under a per-repo lease it rebases each queued candidate onto fresh main, enforces <code>.beta-factory/</code> immutability, and runs the trusted fast check before advancing main atomically. A conflict, a factory violation, or a red check bounces the branch to <code>bf-bounced/</code> and opens a fix bead instead.</p></div>
+      <div class="card"><h4>run-qa-agent-loop.sh <span class="kind">loop · singleton</span></h4><p>Periodically runs each repo's full suite against a disposable checkout of fresh <code>main</code> and files a signature-deduplicated fix bead for any new failure, never blocking a merge. In the same pass it reaps genuinely dead claims on positive evidence, parks live-but-stuck or checkpointed claims, and emits read-only drift events.</p></div>
+    </div>
+
+    <div class="role">Fleet management</div>
+    <div class="cards">
+      <div class="card"><h4>bf-run-lanes.sh <span class="kind">supervisor</span></h4><p>A single foreground supervisor that reads a lane config and every 30 s reconciles the desired loops against what is actually running — starting, restarting, quota-pausing, and reaping each in its own session. It also carries <code>main</code> forward with an ff-pull, enforces that it is the only supervisor for the checkout, and files a human bead when the pull is blocked (<code>repo_stale</code>).</p></div>
+      <div class="card"><h4>bf-setup-lanes.sh <span class="kind">configurator</span></h4><p>A two-phase planner that writes the lane config but never starts loops: phase A probes each harness CLI and records hub leases, and phase B launches the best harness interactively to gather quota and propose lanes. The agent writes lanes only through two flags, so it never hand-edits the JSON.</p></div>
+      <div class="card"><h4>bf-lane-plan.py <span class="kind">helper</span></h4><p>Holds the lane arithmetic behind <code>bf-setup-lanes.sh</code>: <code>propose</code> turns harness probes plus quota into a lane count (a lone eligible harness doubles to two), and <code>set</code> validates and merges lanes into the config atomically. It rejects duplicate worker names and any env name shaped like a secret key.</p></div>
+      <div class="card"><h4>bf-probe-harness.py <span class="kind">helper</span></h4><p>Runs a one-shot probe of a harness CLI and classifies the result into the supervisor's four states — <code>ok</code>, <code>auth_fail</code>, <code>quota_exhausted</code>, or <code>missing</code> — checking quota before auth and treating anything unknown conservatively. Its pure functions are importable for tests, and it best-effort parses a provider reset time so the pause-and-resume arithmetic is correct.</p></div>
+      <div class="card"><h4>bf-setup-lanes-summary.py <span class="kind">helper</span></h4><p>Prints an evidence-based hand-off after setup: if lanes are written and a supervisor is already up, it tells the operator to start nothing because the supervisor adopts them within one poll. If no supervisor is running it prints the exact command, and it warns against ever starting a second one.</p></div>
+      <div class="card"><h4>bf-stop-fleet.sh <span class="kind">shutdown</span></h4><p>Stops this checkout's loops from live-process evidence rather than from what any supervisor remembers, scoped to <code>all</code>, <code>lanes</code>, <code>integrator</code>, or <code>qa</code>. It stops the supervisor first so it cannot restart lanes, reports foreign loops instead of touching them, and exits non-zero with explicit kill commands if any survivor remains.</p></div>
+      <div class="card"><h4>bf-watch.sh <span class="kind">reconciler</span></h4><p>A polling watcher (not a dashboard) that catches two disagreements the delivery loops do not: an open bead whose commit already landed, and a closed bead whose branch never landed and has no queue entry. It only ever files a <code>holder:human</code> bead or does one guarded reopen, and it withholds every repair when its evidence is unreadable.</p></div>
+    </div>
+
+    <div class="role">Interop &amp; lifecycle</div>
+    <div class="cards">
+      <div class="card"><h4>bf-adhoc.sh <span class="kind">interop</span></h4><p>Lets an interactive session (Claude Code, codex, or a shell) perform the full factory contract — claim, branch, ship, release — under a distinct <code>-adhoc-</code> identity so its work is never mistaken for a lane's. Because it cannot hold a lease inside its own process, <code>claim</code> takes the hub lease before the tracker claim and detaches a self-terminating daemon to hold it.</p></div>
+      <div class="card"><h4>bf-adopt.sh <span class="kind">onboarding</span></h4><p>Onboards a repo by writing the two factory-owned files plus the beads config, so the repo files its work into the shared tracker under an explicit prefix. It is idempotent and fails closed — it refuses to print "adopted" unless the database is reachable, schema-provisioned, and carries the exact expected prefix.</p></div>
+      <div class="card"><h4>bf-migrate.sh <span class="kind">migration</span></h4><p>Moves a repo off the old factory by adopting it and then selectively publishing tracker work from a reviewed manifest, so historical backlog is never admitted as executable work. It has audit, dry-run, and <code>--apply</code> modes, and refuses to apply until every holder-free in_progress bead is explicitly reconciled.</p></div>
+      <div class="card"><h4>bf-checkpoint.sh <span class="kind">recovery</span></h4><p>The operator's half of session-checkpoint recovery: it lists, shows, and drops the checkpoint refs where bounded lanes park an implementer's uncommitted tree. It reuses the loop's own checkpoint module so the ref layout cannot drift, and <code>drop</code> clears the tracker marker so the bead can be reaped and re-queued.</p></div>
+      <div class="card"><h4>bf-stranded-audit.sh <span class="kind">audit</span></h4><p>Reports beads whose work sits on a branch that never landed and has no queue ref naming it — the review-exempt-closed shape a release check is otherwise blind to. A closed strand is a hard failure that blocks a release cut, an open strand only warns, and an unreadable tracker also blocks rather than passing blind.</p></div>
+      <div class="card"><h4>release.sh <span class="kind">release</span></h4><p>Cuts a release tag whose evidence block is generated from what a clean-clone gate actually produced — timings, smoke and flake-gate rows, hub health — never hand-typed. It is human-only and off the agent path: a shortened gate is permanently downgraded to a rehearsal that can never tag, and anything skipped is written into the tag as "NOT CHECKED".</p></div>
+    </div>
+
+    <div class="role">Admin utilities &amp; shared library</div>
+    <div class="cards">
+      <div class="card"><h4>bf-admin-create-db.sh <span class="kind">admin</span></h4><p>A human-run utility that creates a per-repo beads database on the shared Dolt server and grants the standard role to every user in the team registry, failing closed rather than granting one. It first asserts the database is durably registered in the landed access matrix, and <code>--dry-run</code> checks readiness with no credential fetched.</p></div>
+      <div class="card"><h4>bf-admin-provision-hub-ro.sh <span class="kind">admin</span></h4><p>A human-run utility that creates the read-only dashboard account on the factory box and grants it SELECT on the named beads databases, so the hub can read tracker state. It takes both passwords from a secret store and prints neither, and it is safe to re-run because existing grants are left intact.</p></div>
+      <div class="card"><h4>bf-lib.sh <span class="kind">library</span></h4><p>The single stable path every loop sources; it does nothing but load the ordered <code>bf-lib.d/*.sh</code> modules — hub client, event helpers, tracker, worktrees, secrets, review stages, and more. It fails closed if any module is missing, and records its own path so a detached lease renewer can re-enter the library in a fresh process.</p></div>
+    </div>
+  </section>
+
+  <p class="note">Diagrams are simplified to the load-bearing branches — the real loops carry more edge cases (lease fences, self-refresh, checkpoint handoff, folded-child repair). Source lives under <code>bin/</code>; the authoritative narrative is <code>wiki/design/design.md</code> §5. Prose here follows Simplified Technical English; it is not a certified dictionary check.</p>
+
+</div>
