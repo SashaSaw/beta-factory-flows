@@ -231,6 +231,7 @@
       <div><dt>harness</dt><dd>The AI coding CLI a lane drives — <code>claude</code>, <code>codex</code>, or <code>glm</code>. It writes the actual code.</dd></div>
       <div><dt>hub</dt><dd>A small Python + SQLite service on the tailnet box. It hands out leases and records every event the fleet emits.</dd></div>
       <div><dt>lease</dt><dd>A short lock from the hub (for example <code>bead:&lt;id&gt;</code>). It stops two workers from taking the same job or writing the same branch.</dd></div>
+      <div><dt>claim</dt><dd>A lane taking a bead: it sets the bead to <code>in_progress</code> and stamps its own identity as the <code>assignee</code>. That is the tracker's record of ownership; the hub <code>lease</code> is the matching lock. A claim is "stuck" when a re-read shows the bead <code>in_progress</code> and assigned to exactly this lane — proof no other lane won the same bead.</dd></div>
       <div><dt>worktree</dt><dd>A private, detached git checkout per lane and per role. Work never happens in the human's own checkout.</dd></div>
       <div><dt>ready ref</dt><dd>A git ref <code>bf-ready/*</code> that queues a finished branch for the integrator to merge into <code>main</code>.</dd></div>
       <div><dt>bounce</dt><dd>Send work back: a bead returns to open with a comment, or a candidate branch moves to <code>bf-bounced/</code> with a fix bead.</dd></div>
