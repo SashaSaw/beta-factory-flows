@@ -175,6 +175,39 @@
   .card p { margin: 0; font-size: 14.5px; color: var(--muted); line-height: 1.5; max-width: none; }
   .card .kind { display: inline-block; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--hair); border-radius: 100px; padding: 1px 8px; margin-left: 8px; vertical-align: 1px; }
 
+  /* ---- data-path mapping cards ---- */
+  .datamap { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; max-width: 720px; margin: 18px auto 0; }
+  .dm { border: 1px solid var(--draft-grid); border-top: 3px solid var(--line); border-radius: 9px; background: #fff; padding: 12px 14px; }
+  .dm .src { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: #17252f; }
+  .dm .ans { font-size: 13px; color: #17252f; margin: 6px 0 3px; }
+  .dm .drv { font-size: 12px; color: #5a6b76; }
+  .dm.evt { border-top-color: #0e7c8b; }
+  .dm.lea { border-top-color: #b9631a; }
+  .dm.trk { border-top-color: #6f52bd; }
+
+  /* ---- dashboard mockup (evokes the hub's monospace page) ---- */
+  .urlbar { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: #3a4c56; background: #eef3f5; border: 1px solid var(--draft-grid); border-radius: 8px 8px 0 0; padding: 7px 12px; }
+  .urlbar .globe { color: #0e7c8b; }
+  .urlbar .u { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .urlbar .refresh { margin-left: auto; color: #7c8c95; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; flex: none; }
+  .screen { border: 1px solid var(--draft-grid); border-top: 0; border-radius: 0 0 8px 8px; background: #fff; overflow-x: auto; margin-bottom: 4px; }
+  .screen table { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: 12.5px; color: #17252f; min-width: 540px; }
+  .screen caption { text-align: left; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #5a6b76; padding: 11px 12px 6px; }
+  .screen th { text-align: left; font-weight: 600; color: #5a6b76; border-bottom: 1px solid var(--draft-grid); padding: 6px 12px; white-space: nowrap; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
+  .screen td { border-bottom: 1px solid #eef2f5; padding: 7px 12px; vertical-align: middle; }
+  .screen tr:last-child td { border-bottom: 0; }
+  .screen .id { color: #0e7c8b; }
+  .screen .blank { color: #9fb3bd; }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 100px; border: 1px solid; font-weight: 600; white-space: nowrap; }
+  .pill.ok { color: #1f6b41; background: #eaf6ef; border-color: #2f8f5b; }
+  .pill.warn { color: #8a4a12; background: #fbf1e2; border-color: #b9631a; }
+  .pill.bad { color: #8f2f27; background: #f8e7e5; border-color: #bd433a; }
+  .pill.dim { color: #5a6b76; background: #f2f6f8; border-color: #cdd8de; }
+  .banner-demo { font-family: var(--mono); font-size: 12px; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; border: 1px solid; }
+  .banner-demo.ok { color: #1f6b41; background: #eaf6ef; border-color: #2f8f5b; }
+  .banner-demo.bad { color: #8f2f27; background: #f8e7e5; border-color: #bd433a; }
+  .mocknote { font-size: 12px; color: var(--muted); font-family: var(--mono); margin: 4px 4px 0; }
+
   .note { font-size: 13.5px; color: var(--muted); border-top: 1px solid var(--hair); margin-top: 56px; padding-top: 20px; }
   a { color: var(--line); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
@@ -562,6 +595,135 @@
       <div class="card"><h4>bf-admin-provision-hub-ro.sh <span class="kind">admin</span></h4><p>A human-run utility that creates the read-only dashboard account on the factory box and grants it SELECT on the named beads databases, so the hub can read tracker state. It takes both passwords from a secret store and prints neither, and it is safe to re-run because existing grants are left intact.</p></div>
       <div class="card"><h4>bf-lib.sh <span class="kind">library</span></h4><p>The single stable path every loop sources; it does nothing but load the ordered <code>bf-lib.d/*.sh</code> modules — hub client, event helpers, tracker, worktrees, secrets, review stages, and more. It fails closed if any module is missing, and records its own path so a detached lease renewer can re-enter the library in a fresh process.</p></div>
     </div>
+  </section>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section id="dashboard">
+    <h2><span class="num">07</span>The dashboard — what the fleet is doing right now</h2>
+    <p class="sub">The hub does more than hand out leases: the same one Python file renders a live, read-only dashboard. It is plain monospace HTML with no JavaScript, and every page carries <code>&lt;meta http-equiv="refresh" content="30"&gt;</code>, so it re-reads and re-draws itself every 30 seconds.</p>
+
+    <h3>Two sibling pages — a small but important distinction</h3>
+    <p>The link that prompted this — <code>…/repo/chivo-app/beads</code> — is the <b>bead queue</b> page. The panel that literally shows "which agent is doing what" sits one level up, on the repo's main page. They read the same stores but answer different questions.</p>
+    <dl class="glossary">
+      <div><dt>/repo/chivo-app</dt><dd><b>The live-agent page.</b> The integrator banner, the six fleet metrics, PRs in review, and the <b>agent lanes</b> panel — one row per lane and what it is doing right now.</dd></div>
+      <div><dt>/repo/chivo-app/beads</dt><dd><b>The queue page.</b> The tracker's backlog in five lists: human inbox, in progress, ready, last closures, and parked — each bead with its owner, lease, and PR state.</dd></div>
+    </dl>
+
+    <h3>Where the numbers come from</h3>
+    <p class="sub">The page joins three stores. Two are the hub's own SQLite tables; the third is the beads tracker, read through a low-privilege account.</p>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> dashboard · data path <span class="tag">three stores → one page</span></div>
+      <div class="draft-scroll">
+        <div class="pipeline">
+          <div class="pchip">loops emit<small>events + heartbeats</small></div>
+          <div class="parrow">&amp;</div>
+          <div class="pchip">loops hold<small>leases</small></div>
+          <div class="parrow">&rarr;</div>
+          <div class="pchip">hub SQLite<small>events · leases</small></div>
+          <div class="parrow">+</div>
+          <div class="pchip human">read-only tracker<small>Dolt: issues</small></div>
+          <div class="parrow">&rarr;</div>
+          <div class="pchip good">dashboard page<small>redraws every 30s</small></div>
+        </div>
+        <div class="datamap">
+          <div class="dm evt">
+            <div class="src">events table</div>
+            <div class="ans"><b>What happened / is happening.</b></div>
+            <div class="drv">Drives lane state, iterations, reviews, suites, merges, and the six metrics. Key columns: <code>loop</code>, <code>event</code>, <code>machine</code>, <code>ref</code>, <code>outcome</code>.</div>
+          </div>
+          <div class="dm lea">
+            <div class="src">leases table</div>
+            <div class="ans"><b>What is claimed right now.</b></div>
+            <div class="drv">A <code>bead:&lt;id&gt;</code> lease held by a machine is how a lane's row shows the exact bead it is on. A lease has an <code>expires_at</code>, so it self-clears when the lane dies.</div>
+          </div>
+          <div class="dm trk">
+            <div class="src">beads tracker (Dolt)</div>
+            <div class="ans"><b>What beads exist.</b></div>
+            <div class="drv">Read-only through the <code>hub_ro</code> account. Gives each bead's title, priority, status, and assignee for the queue lists. A dead query shows <em>why</em>, never a blank box.</div>
+          </div>
+        </div>
+      </div>
+    </figure>
+    <figcaption>The split is the whole idea: the <b>tracker</b> says what work exists, the <b>events</b> say what the fleet did, and the <b>leases</b> say what is held this second. "What is agent X doing" is the events and the leases read together.</figcaption>
+
+    <h3>How a lane's row is worked out</h3>
+    <p class="sub">Each lane is one <code>machine</code> that emitted an agent event in the last 24 hours. Four readings compose into the row you see.</p>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> lane state · derivation <span class="tag">events + leases</span></div>
+      <div class="draft-scroll">
+        <div class="flow">
+          <div class="fnode io">One lane row (per <code>machine</code>, last 24h)</div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">state = the newest <code>lane</code> event this machine emitted</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">working + holds bead lease</span><span class="arr">&rarr;</span><span class="out good">working on <code>&lt;bead&gt;</code> — the bead it leases right now is the "subject"</span></div>
+              <div class="opt"><span class="tag">working, no lease</span><span class="arr">&rarr;</span><span class="out cont">idle — blank subject, the honest answer between iterations</span></div>
+              <div class="opt"><span class="tag">parked</span><span class="arr">&rarr;</span><span class="out warn">parked — harness cannot run; the lane only probes</span></div>
+              <div class="opt"><span class="tag">silent &gt; 30 min</span><span class="arr">&rarr;</span><span class="out crit"><code>stale:</code> prefix — the last claim is no longer current, the lane is gone</span></div>
+            </div>
+          </div>
+          <div class="down"></div>
+          <div class="dnode">
+            <span class="q">overlay: QA's advancement check (independent of the lane)</span>
+            <div class="opts">
+              <div class="opt"><span class="tag">5 iterations, all no-delta</span><span class="arr">&rarr;</span><span class="out human"><code>LOOP-SHAPED</code> — the lane spins and burns tokens; the row goes red</span></div>
+              <div class="opt"><span class="tag">any real progress</span><span class="arr">&rarr;</span><span class="out cont">left alone — never paint red over advancing work</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+    <figcaption>A working lane emits an <code>iteration</code> at least every 2 minutes and a parked one probes at most every 15 minutes, so <b>30 minutes of silence proves the lane is gone</b> — that is the <code>stale:</code> rule. The subject comes from the <b>lease</b>, not the event stream, so a dead lane's "working on X" disappears on its own.</figcaption>
+
+    <h3>The agent-lanes panel, as it renders</h3>
+    <p class="sub">On <code>/repo/chivo-app</code>. Illustrative rows — the shape and vocabulary are real.</p>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> mockup · agent lanes <span class="tag">/repo/chivo-app</span></div>
+      <div class="draft-scroll">
+        <div class="banner-demo ok">✓ integrator live for chivo-app · holder mac-studio:41822</div>
+        <div class="urlbar"><span class="globe">◉</span><span class="u">factory-dolt.story-turtle.ts.net:8380/repo/chivo-app</span><span class="refresh">auto-refresh 30s</span></div>
+        <div class="screen">
+          <table>
+            <caption>agent lanes (last 24h)</caption>
+            <thead><tr><th>machine</th><th>state</th><th>subject</th><th>last activity</th></tr></thead>
+            <tbody>
+              <tr><td>adams-mbp-claude</td><td><span class="pill ok">working</span></td><td class="id">ca-3f1a</td><td>8s</td></tr>
+              <tr><td>adams-mbp-codex</td><td><span class="pill ok">working</span></td><td class="blank">— (idle, between iterations)</td><td>21s</td></tr>
+              <tr><td>mac-studio-glm</td><td><span class="pill warn">parked</span></td><td class="blank">—</td><td>3m</td></tr>
+              <tr><td>adams-mbp-claude2</td><td><span class="pill bad">stale:working</span></td><td class="id">ca-90e2</td><td>47m</td></tr>
+              <tr><td>mac-studio-codex</td><td><span class="pill bad">LOOP-SHAPED</span> working</td><td class="id">ca-7c11</td><td>12s</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mocknote">state pills: green = working · amber = parked · red = stale or loop-shaped</p>
+      </div>
+    </figure>
+    <figcaption>Read it row by row: two lanes are live (one on bead <code>ca-3f1a</code>, one idle mid-cycle), one is <b>parked</b> on a quota wall, one went <b>stale</b> (silent 47 minutes — dead but its last claim lingers), and one is <b>loop-shaped</b> — still emitting, but QA proved 5 iterations made no progress, so it is flagged red even though it looks busy.</figcaption>
+
+    <h3>The bead queue, and how it ties a bead to an agent</h3>
+    <p class="sub">On <code>/repo/chivo-app/beads</code>. The "in progress" list is where the queue page shows ownership: each bead's <code>assignee</code> from the tracker, its <code>live_lease</code> from the hub, and its PR state.</p>
+    <figure class="draft">
+      <div class="draft-bar"><span class="dot"></span> mockup · in progress <span class="tag">/repo/chivo-app/beads</span></div>
+      <div class="draft-scroll">
+        <div class="urlbar"><span class="globe">◉</span><span class="u">factory-dolt.story-turtle.ts.net:8380/repo/chivo-app/beads</span><span class="refresh">auto-refresh 30s</span></div>
+        <div class="screen">
+          <table>
+            <caption>in progress (holder:agent)</caption>
+            <thead><tr><th>id</th><th>title</th><th>pri</th><th>assignee</th><th>live lease</th><th>PR state</th></tr></thead>
+            <tbody>
+              <tr><td class="id">ca-3f1a</td><td>wire up the balance endpoint</td><td>P2</td><td>adams-mbp-claude</td><td><span class="pill ok">live</span></td><td><span class="pill dim">in progress</span></td></tr>
+              <tr><td class="id">ca-7c11</td><td>retry logic on token refresh</td><td>P1</td><td>mac-studio-codex</td><td><span class="pill ok">live</span></td><td><span class="pill warn">awaiting review</span></td></tr>
+              <tr><td class="id">ca-90e2</td><td>fix flaky wallet test</td><td>P1</td><td>adams-mbp-claude2</td><td><span class="pill bad">none</span></td><td><span class="pill ok">approved — awaiting integration</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mocknote">live lease: green = a lane holds it now · red "none" = no lane on it (a reap candidate)</p>
+      </div>
+    </figure>
+    <figcaption>The <b>live lease</b> column is the bridge between the two pages. Bead <code>ca-90e2</code> shows the danger sign: it is still <code>in_progress</code> under a lane, but <b>no lease is live</b> — the same lane the agent-lanes panel marks <code>stale:working</code>. That is exactly what the QA reaper looks for before it reopens the bead.</figcaption>
+
+    <p>Two red banners sit above these panels and are the fleet's alarm surface. One reads <code>INTEGRATOR STALE / MISSING — merges paused</code> when no live integrator lease exists (the C5 liveness alert). The other reads <code>LOOP-SHAPED CLAIMS PARKED</code> and lists each spinning lane, so a token-burning loop is impossible to miss.</p>
   </section>
 
   <p class="note">Diagrams are simplified to the load-bearing branches — the real loops carry more edge cases (lease fences, self-refresh, checkpoint handoff, folded-child repair). Source lives under <code>bin/</code>; the authoritative narrative is <code>wiki/design/design.md</code> §5. Prose here follows Simplified Technical English; it is not a certified dictionary check.</p>
